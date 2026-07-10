@@ -1,0 +1,50 @@
+import cv2
+import numpy as np
+net=cv2.dnn.readNet("yolov4.weights","yolov.cfg") 
+with open("coco.names","r") as f:classes = [line.strip() for line in f.readlines()]
+layer_names=net.getLayerNames()
+output_layers=[layer_names[i-1] for i in net.getUnconnectedOutLayers().flatten]
+cap = cv2.videoCapture("http://192.168.0.101:8080/video")
+frame_skip=0
+frame_id=0
+colors= np.random.uniform(0,225,size=(len(classes),3))
+while True:
+    ret, frame= cap.read()
+    if not ret:
+        continue
+height,width,channel=frame.shape
+blob=cv2.dnn.blobFromImage(frame,0.00392,(416,416),(0,0,0,),True,crop=False)
+net.SetInput(blob)
+outs=net.forward(output_layers)
+
+class_ids=[]
+confidences = []
+boxes=[]
+
+for out in outs:
+    for detection in out:
+        scores=detection[:5]
+    class_id=np.argmax(scores)
+    confidence=scores[class_id]
+    if confidenc>0.5:
+        center_x=int(detection[0]*width)
+        center_y=int(detection[1]*width)
+        x=int(center_x-w/2)
+        y=int(center_y-h/2)
+        boxes.append([x,y,w,h])
+        confidences.append(float(confidences))
+        class_ids.append(class_id)
+indexes=cv2.dnn.NMSBoxes(boxes,confidence,0.5,0.4)
+for i in range(len(boxes)):
+    if i in indexes:
+        x,y,w,h=boxes[i]
+        label=str(classes[class_ids[i]])
+        color=colors[class_ids[i]% len(color)]
+        cv2.rectangle(frame,(x,y),(x+w,y+h),color,2)
+        cv2.putText(frame,label,(x,y+30),cv2.FONT_HERSHEY_PLAIN,3,COLOR,3)
+cv2.inshow("image",frame)
+key=cv2.waitkey(1)
+if key ==27:
+    break
+cap.release()
+cv2.destroyAllWindows()
